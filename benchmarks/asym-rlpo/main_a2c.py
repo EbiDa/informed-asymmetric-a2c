@@ -18,7 +18,7 @@ from asym_rlpo.envs import Environment, LatentType, make_env
 from asym_rlpo.evaluation import evaluate_returns
 from asym_rlpo.q_estimators import q_estimator_factory
 from asym_rlpo.sampling import sample_episode, sample_episodes
-from asym_rlpo.utils.aggregate import average
+from asym_rlpo.utils.aggregate import average, variance
 from asym_rlpo.utils.checkpointing import Serializer, load_data, save_data
 from asym_rlpo.utils.config import get_config
 from asym_rlpo.utils.device import get_device
@@ -44,9 +44,9 @@ def parse_args():
     parser = argparse.ArgumentParser()
 
     # wandb arguments
-    parser.add_argument('--wandb-entity', default='abaisero')
-    parser.add_argument('--wandb-project', default=None)
-    parser.add_argument('--wandb-group', default=None)
+    parser.add_argument('--wandb-entity', default='ENTITY_ID')
+    parser.add_argument('--wandb-project', default='PROJECT_NAME')
+    parser.add_argument('--wandb-group', default='GROUP_ID')
     parser.add_argument('--wandb-tag', action='append', dest='wandb_tags')
     parser.add_argument('--wandb-offline', action='store_true')
 
@@ -55,7 +55,7 @@ def parse_args():
 
     # algorithm and environment
     parser.add_argument('env')
-    parser.add_argument('algo', choices=['a2c', 'asym-a2c', 'asym-a2c-state'])
+    parser.add_argument('algo', choices=['a2c', 'asym-a2c', 'asym-a2c-state', 'informed-asym-a2c'])
 
     parser.add_argument('--env-label', default=None)
     parser.add_argument('--algo-label', default=None)
@@ -141,6 +141,7 @@ def parse_args():
 
     # gv models
     parser.add_argument('--gv-observation-representation', default='compact')
+    parser.add_argument('--gv-information-representation', default='compact')
     parser.add_argument('--gv-state-representation', default='compact')
 
     parser.add_argument(
@@ -148,11 +149,25 @@ def parse_args():
         choices=['cnn', 'fc'],
         default='fc',
     )
+
+    parser.add_argument(
+        '--gv-information-grid-model-type',
+        choices=['cnn', 'fc'],
+        default='fc',
+    )
+
     parser.add_argument(
         '--gv-observation-representation-layers',
         type=int,
         default=0,
     )
+
+    parser.add_argument(
+        '--gv-information-representation-layers',
+        type=int,
+        default=0,
+    )
+
 
     parser.add_argument(
         '--gv-state-grid-model-type',
@@ -528,7 +543,7 @@ def run(runstate: RunState) -> bool:
 
         # critic
         optimizer_critic.zero_grad()
-        losses = [
+        critic_losses = [
             algo.critic_loss(
                 episode,
                 discount=config.training_discount,
@@ -536,7 +551,7 @@ def run(runstate: RunState) -> bool:
             )
             for episode in episodes
         ]
-        critic_loss = average(losses)
+        critic_loss = average(critic_losses)
         critic_loss.backward()
         critic_gradient_norm = nn.utils.clip_grad.clip_grad_norm_(
             algo.models.parameters(), max_norm=config.optim_max_norm
@@ -555,14 +570,27 @@ def run(runstate: RunState) -> bool:
         ]
 
         actor_losses, negentropy_losses = zip(*losses)
+
         actor_loss = average(actor_losses)
         negentropy_loss = average(negentropy_losses)
 
         loss = actor_loss + weight_negentropy * negentropy_loss
         loss.backward()
+
+        grads = [p.grad.detach().view(-1) for p in algo.models.parameters() if p.grad is not None]
+        if grads:
+            flat_grads = torch.cat(grads)
+
+            grad_variance = torch.var(flat_grads)
+            grad_mean = torch.mean(flat_grads)
+        else:
+            grad_variance = torch.tensor(0.0)
+            grad_mean = torch.tensor(0.0)
+ 
         actor_gradient_norm = nn.utils.clip_grad.clip_grad_norm_(
             algo.models.parameters(), max_norm=config.optim_max_norm
         )
+
         optimizer_actor.step()
 
         if wandb_log:
@@ -583,6 +611,10 @@ def run(runstate: RunState) -> bool:
                     'training/weights/negentropy': weight_negentropy,
                     'training/gradient_norms/actor': actor_gradient_norm,
                     'training/gradient_norms/critic': critic_gradient_norm,
+                    'training/variances/losses/actor': variance(actor_losses),
+                    'training/variances/losses/critic': variance(critic_losses),
+                    'training/variances/gradient/actor': grad_variance,
+                    'training/gradient/actor': grad_mean,
                 }
             )
 
