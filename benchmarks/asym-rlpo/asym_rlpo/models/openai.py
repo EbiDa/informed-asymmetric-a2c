@@ -35,6 +35,7 @@ def _make_representation_models(env: Environment) -> nn.ModuleDict:
     action_model = OneHotRepresentation(env.action_space)
     observation_model = IdentityRepresentation(env.observation_space)
     latent_model = IdentityRepresentation(env.latent_space)
+    information_model = IdentityRepresentation(env.information_space)
     interaction_model = InteractionRepresentation(
         action_model, observation_model
     )
@@ -62,6 +63,7 @@ def _make_representation_models(env: Environment) -> nn.ModuleDict:
             'observation_model': observation_model,
             'interaction_model': interaction_model,
             'history_model': history_model,
+            'information_model': information_model
         }
     )
 
@@ -105,6 +107,10 @@ def make_models(env: Environment) -> nn.ModuleDict:
                 models.critic.history_model.dim + models.critic.latent_model.dim
             ),
             'vz_model': _make_v_model(models.critic.latent_model.dim),
+            'vhi_model': _make_v_model(
+                models.critic.history_model.dim + models.critic.information_model.dim
+            ),
+
         }
     )
 

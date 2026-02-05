@@ -21,6 +21,8 @@ def _make_q_model(in_size, out_size) -> nn.Module:
 def _make_v_model(in_size) -> nn.Module:
     return make_mlp([in_size, 512, 1], ['relu', 'identity'])
 
+def _make_vi_model(in_size) -> nn.Module:
+    return make_mlp([in_size, 512, 1], ['relu', 'identity'])
 
 def _make_policy_model(in_size, out_size) -> nn.Module:
     return make_mlp([in_size, 512, out_size], ['relu', 'logsoftmax'])
@@ -32,9 +34,15 @@ def _make_representation_models(env: Environment) -> nn.ModuleDict:
     action_model = EmptyRepresentation()
     observation_model = GV_Representation(
         env.observation_space,
-        [f'grid-{config.gv_state_grid_model_type}', 'item'],
+        [f'grid-{config.gv_observation_grid_model_type}', 'item'],
         embedding_size=8,
         layers=[512] * config.gv_observation_representation_layers,
+    )
+    information_model = GV_Representation(
+        env.information_space,
+        [f'grid-{config.gv_information_grid_model_type}', 'item'],
+        embedding_size=8,
+        layers=[512] * config.gv_information_representation_layers,
     )
     latent_model = (
         GV_Memory_Representation(env.latent_space, embedding_size=64)
@@ -62,11 +70,13 @@ def _make_representation_models(env: Environment) -> nn.ModuleDict:
     if hs_features_dim:
         history_model = ResizeRepresentation(history_model, hs_features_dim)
         latent_model = ResizeRepresentation(latent_model, hs_features_dim)
+        # information_model = ResizeRepresentation(information_model, hs_features_dim)
 
     # normalize history and state models
     if config.normalize_hs_features:
         history_model = NormalizationRepresentation(history_model)
         latent_model = NormalizationRepresentation(latent_model)
+        # information_model = NormalizationRepresentation(information_model)
 
     return nn.ModuleDict(
         {
@@ -75,6 +85,7 @@ def _make_representation_models(env: Environment) -> nn.ModuleDict:
             'observation_model': observation_model,
             'interaction_model': interaction_model,
             'history_model': history_model,
+            'information_model': information_model,
         }
     )
 
@@ -116,6 +127,9 @@ def make_models(env: Environment) -> nn.ModuleDict:
             'vh_model': _make_v_model(models.critic.history_model.dim),
             'vhz_model': _make_v_model(
                 models.critic.history_model.dim + models.critic.latent_model.dim
+            ),
+            'vhi_model': _make_vi_model(
+                models.critic.history_model.dim + models.critic.information_model.dim
             ),
             'vz_model': _make_v_model(models.critic.latent_model.dim),
         }

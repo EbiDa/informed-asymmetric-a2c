@@ -38,6 +38,7 @@ def _make_representation_models(env: Environment) -> nn.ModuleDict:
     observation_model = EmbeddingRepresentation(env.observation_space.n, 64)
     assert isinstance(env.latent_space, Discrete)
     latent_model = EmbeddingRepresentation(env.latent_space.n, 64)
+    information_model = EmbeddingRepresentation(env.information_space.n, 64)
     interaction_model = InteractionRepresentation(
         action_model, observation_model
     )
@@ -52,11 +53,14 @@ def _make_representation_models(env: Environment) -> nn.ModuleDict:
     if hs_features_dim:
         history_model = ResizeRepresentation(history_model, hs_features_dim)
         latent_model = ResizeRepresentation(latent_model, hs_features_dim)
+        information_model = ResizeRepresentation(information_model, hs_features_dim)
 
     # normalize history and state models
     if normalize_hs_features:
         history_model = NormalizationRepresentation(history_model)
         latent_model = NormalizationRepresentation(latent_model)
+        information_model = NormalizationRepresentation(information_model)
+
 
     return nn.ModuleDict(
         {
@@ -65,6 +69,7 @@ def _make_representation_models(env: Environment) -> nn.ModuleDict:
             'observation_model': observation_model,
             'interaction_model': interaction_model,
             'history_model': history_model,
+            'information_model': information_model
         }
     )
 
@@ -108,6 +113,10 @@ def make_models(env: Environment) -> nn.ModuleDict:
                 models.critic.history_model.dim + models.critic.latent_model.dim
             ),
             'vz_model': _make_v_model(models.critic.latent_model.dim),
+            'vhi_model': _make_v_model(
+                models.critic.history_model.dim + models.critic.information_model.dim
+            ),
+
         }
     )
 
