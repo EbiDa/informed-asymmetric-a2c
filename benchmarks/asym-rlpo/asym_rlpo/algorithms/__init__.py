@@ -8,6 +8,7 @@ from asym_rlpo.models import make_models
 from .a2c.a2c import A2C
 from .a2c.asym_a2c import AsymA2C
 from .a2c.asym_a2c_state import AsymA2C_State
+from .a2c.asym_a2c_informed import InformedAsymA2C
 from .a2c.base import A2C_ABC
 from .dqn.adqn import ADQN, ADQN_Bootstrap
 from .dqn.adqn_short import ADQN_Short
@@ -19,6 +20,7 @@ _a2c_algorithm_classes = {
     'a2c': A2C,
     'asym-a2c': AsymA2C,
     'asym-a2c-state': AsymA2C_State,
+    'informed-asym-a2c': InformedAsymA2C,
 }
 
 _dqn_algorithm_classes = {
