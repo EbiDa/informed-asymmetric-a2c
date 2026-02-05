@@ -1,0 +1,12 @@
+gym
+ipython
+isort
+numpy
+pandas
+scikit
+seaborn
+matplotlib
+torch
+wandb
+sklearn
+tqdm
