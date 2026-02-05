@@ -98,3 +98,101 @@ class GridWorld(InnerEnv):
             raise ValueError('observation does not satisfy observation_space')
 
         return observation
+
+class InformedGridWorld(GridWorld):
+    """Implementation of the GridWorldinterface."""
+
+    def __init__(
+        self,
+        state_space: StateSpace,
+        action_space: ActionSpace,
+        observation_space: ObservationSpace,
+        information_space: ObservationSpace,
+        reset_function: ResetFunction,
+        transition_function: TransitionFunction,
+        observation_function: ObservationFunction,
+        information_function: ObservationFunction,
+        reward_function: RewardFunction,
+        termination_function: TerminatingFunction,
+    ):
+        """Initializes a GridWorld from the given components.
+
+        Args:
+            state_space (StateSpace):
+            action_space (ActionSpace):
+            observation_space (ObservationSpace):
+            information_space (ObservationSpace):
+            reset_function: (ResetFunction):
+            transition_function: (TransitionFunction),:
+            observation_function (ObservationFunction):  
+            information_function (ObservationFunction):
+            reward_function (RewardFunction):
+            termination_function (TerminatingFunction):
+        """
+
+        super().__init__(state_space, action_space, observation_space, reset_function, transition_function, observation_function, reward_function, termination_function)
+        self._information_function = information_function
+        self.information_space = information_space
+
+        self._information: Optional[Observation] = None
+        
+
+    def functional_information(self, state: State) -> Observation:
+        information = self._information_function(state, rng=self._rng)
+        if gv_debug() and not self.information_space.contains(information):
+            raise ValueError('information does not satisfy information_space')
+
+        return information
+
+
+    @property
+    def information(self) -> Observation:
+        """Returns the current information
+
+        Internally calls :py:meth:`functional_information` to generate the
+        current informationbased on the current state.  The informationis
+        generated lazily, such that at most one information is generated for
+        each state.  As a consequence, this will return the same information
+        until the state is reset/updated, even if the observation function is
+        stochastic.
+
+        Returns:
+            Observation:
+        """
+        # memoizing information because observation function can be stochastic
+        if self._information is None:
+            self._information = self.functional_information(self.state)
+
+        return self._information
+
+    def reset(self):
+        """Resets the state
+
+        Internally calls :py:meth:`functional_reset` to reset the state;  also
+        resets the observation, so that an updated observation will be
+        generated upon request.
+        """
+        self._state = self.functional_reset()
+        self._observation = None
+        self._information = None
+
+    def step(self, action: Action) -> Tuple[float, bool]:
+        """Runs the dynamics for one timestep, and returns reward and done flag
+
+        Internally calls :py:meth:`functional_step` to update the state;  also
+        resets the observation, so that an updated observation will be
+        generated upon request.
+
+        Args:
+            action (Action): the chosen action to apply
+
+        Returns:
+            Tuple[float, bool]: reward and terminal
+        """
+
+        self._state, reward, done = self.functional_step(self.state, action)
+        self._observation = None
+        self._information = None
+        return reward, done
+
+

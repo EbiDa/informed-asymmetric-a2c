@@ -25,10 +25,12 @@ class OuterEnv:
         *,
         state_representation: Optional[StateRepresentation] = None,
         observation_representation: Optional[ObservationRepresentation] = None,
+        information_representation: Optional[ObservationRepresentation] = None,
     ):
         self.inner_env = env
         self.state_representation = state_representation
         self.observation_representation = observation_representation
+        self.information_representation = information_representation
 
     @property
     def action_space(self) -> ActionSpace:
@@ -79,3 +81,19 @@ class OuterEnv:
         return self.observation_representation.convert(
             self.inner_env.observation
         )
+
+    @property
+    def information(self) -> Dict[str, np.ndarray]:
+        """Returns the representation of the current observation.
+
+        Returns:
+            Dict[str, numpy.ndarray]:
+        """
+        if self.information_representation is None:
+            raise RuntimeError('Information representation not available')
+
+        return self.information_representation.convert(
+            self.inner_env.information
+        )
+
+

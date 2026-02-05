@@ -14,6 +14,10 @@ observation_space:
   objects: [ Wall, Floor, Exit, Beacon ]
   colors: [ NONE, RED, GREEN, BLUE, YELLOW ]
 
+information_space:
+  objects: [ Wall, Floor, Exit, Beacon ]
+  colors: [ NONE, RED, GREEN, BLUE, YELLOW ]
+
 reset_function:
   name: memory
   shape: [ 5, 5 ]
@@ -32,7 +36,11 @@ reward_functions:
 
 observation_function:
   name: partially_occluded
-  area: [ [ -6, 0 ], [-3, 3 ] ]
+  area: [ [-1, 0 ], [-1, 1 ] ]
+
+information_function:
+  name: partially_occluded
+  area: [ [-3, 0 ], [-2, 2 ] ]
 
 terminating_function:
   name: reach_exit

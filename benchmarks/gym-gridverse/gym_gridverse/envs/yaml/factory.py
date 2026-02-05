@@ -11,7 +11,7 @@ from gym_gridverse.envs import (
     transition_functions as transition_fs,
     visibility_functions as visibility_fs,
 )
-from gym_gridverse.envs.gridworld import GridWorld
+from gym_gridverse.envs.gridworld import GridWorld, InformedGridWorld
 from gym_gridverse.envs.yaml.schemas import schemas
 from gym_gridverse.geometry import (
     Area,
@@ -137,6 +137,16 @@ def factory_observation_space_builder(data) -> ObservationSpaceBuilder:
     observation_space_builder.set_colors(colors)
     return observation_space_builder
 
+def factory_information_space_builder(data) -> ObservationSpaceBuilder:
+    data = schemas['information_space'].validate(data)
+    objects = factory_object_types(data['objects'])
+    colors = factory_colors(data['colors'])
+
+    information_space_builder = ObservationSpaceBuilder()
+    information_space_builder.set_object_types(objects)
+    information_space_builder.set_colors(colors)
+    return information_space_builder
+
 
 def factory_reset_function(data) -> reset_fs.ResetFunction:
     data = schemas['reset_function'].validate(data)
@@ -183,6 +193,15 @@ def factory_observation_function(data) -> observation_fs.ObservationFunction:
     return observation_fs.factory(name, **data)
 
 
+def factory_information_function(data) -> observation_fs.ObservationFunction:
+    # TODO: test, maybe? (re-check coverage)
+    data = schemas['information_function'].validate(data)
+
+    name = data.pop('name')
+    process_reserved_keys(data)
+    return observation_fs.factory(name, **data)
+
+
 def factory_terminating_function(data) -> terminating_fs.TerminatingFunction:
     # TODO: test, maybe? (re-check coverage)
     data = schemas['terminating_function'].validate(data)
@@ -204,6 +223,10 @@ def factory_env_from_data(data) -> InnerEnv:
     observation_space_builder = factory_observation_space_builder(
         data['observation_space']
     )
+    information_space_builder = factory_information_space_builder(
+        data['information_space']
+    )
+
 
     reset_function = factory_reset_function(data['reset_function'])
     transition_function = factory_transition_function(
@@ -215,6 +238,9 @@ def factory_env_from_data(data) -> InnerEnv:
     observation_function = factory_observation_function(
         data['observation_function']
     )
+    information_function = factory_information_function(
+        data['information_function']
+    )
     terminating_function = factory_terminating_function(
         data['terminating_function']
     )
@@ -224,16 +250,22 @@ def factory_env_from_data(data) -> InnerEnv:
     state_space = state_space_builder.build()
 
     observation = observation_function(state)
+    information = information_function(state)
     observation_space_builder.set_grid_shape(observation.grid.shape)
     observation_space = observation_space_builder.build()
 
-    return GridWorld(
+    information_space_builder.set_grid_shape(information.grid.shape)
+    information_space = information_space_builder.build()
+
+    return InformedGridWorld(
         state_space,
         action_space,
         observation_space,
+        information_space,
         reset_function,
         transition_function,
         observation_function,
+        information_function,
         reward_function,
         terminating_function,
     )

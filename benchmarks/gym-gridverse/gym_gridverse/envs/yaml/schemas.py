@@ -122,6 +122,12 @@ schemas.update(
             name='observation_function',
             as_reference=True,
         ),
+        'information_function': Schema(
+            {'name': str, Optional(object): object},
+            description='An information function',
+            name='information_function',
+            as_reference=True,
+        ),
         'visibility_function': Schema(
             {'name': str, Optional(object): object},
             description='A visibility function',
@@ -181,6 +187,7 @@ schema_keys = [
     'transition_function',
     'reward_function',
     'observation_function',
+    'information_function',
     'visibility_function',
     'terminating_function',
 ]
@@ -226,6 +233,13 @@ schemas.update(
             },
             description='The shape and contents of an observation;  shape should have an odd width.',
         ),
+        'information_space': Schema(
+            {
+                'objects': schemas['object_types'],
+                'colors': schemas['colors'],
+            },
+            description='The shape and contents of an information;  shape should have an odd width.',
+        ),
     }
 )
 
@@ -237,10 +251,12 @@ schemas.update(
                 'state_space': schemas['state_space'],
                 Optional('action_space'): schemas['action_space'],
                 'observation_space': schemas['observation_space'],
+                'information_space': schemas['information_space'],
                 'reset_function': schemas['reset_function'],
                 'transition_functions': schemas['transition_functions'],
                 'reward_functions': schemas['reward_functions'],
                 'observation_function': schemas['observation_function'],
+                'information_function': schemas['information_function'],
                 'terminating_function': schemas['terminating_function'],
             },
         )
