@@ -29,6 +29,13 @@ class EnvCleaner(object):
         self.state_space = spaces.Box(
             low=-255, high=255, shape=(169,), dtype=np.float32
         )
+        self.information_space = spaces.Box(
+            low=-255,
+            high=255,
+            dtype=np.float32,
+            shape=(13 * 13 * 5,),
+        )
+        
         for i in range(self.N_agent):
             self.agt_pos_list.append([1, 1])
 
@@ -107,6 +114,7 @@ class EnvCleaner(object):
                     self.agt_pos_list[i][1]
                 ] = 0
                 reward = reward + 1
+            information = self.information()
         return self.get_obs(), reward, self.i_step >= 200
 
     def get_obs(self):
@@ -172,6 +180,9 @@ class EnvCleaner(object):
         obs[self.agt_pos_list[1][0], self.agt_pos_list[1][1]] = 4
         obs = obs / 4
         return obs.reshape(-1)
+    
+    def information(self):
+        return self.get_global_obs()
 
     def render(self):
         obs = self.get_global_obs()
@@ -245,6 +256,12 @@ class EnvCleaner_Fix(gym.Env):
             ]
         )
 
+        self.information_space = gym.spaces.Box(
+            np.zeros((self.env.map_size**2 * 3), np.float32),
+            np.ones((self.env.map_size**2 * 3), np.float32),
+        )
+
+
     @property
     def state(self):
         state = np.zeros((self.env.map_size, self.env.map_size, 5), np.float32)
@@ -266,6 +283,11 @@ class EnvCleaner_Fix(gym.Env):
         info = {}
         return (observations, *ret, info)
 
+    def information(self):
+        information = self.env.information()
+        return information.flatten()
+
+
 
 def main():
     env = EnvCleaner()
@@ -273,11 +295,13 @@ def main():
     env = SingleAgentWrapper(env)
 
     while True:
-        observations = env.reset()
+        observations, information = env.reset()
         print(f'state: {env.state}')
         assert env.state_space.contains(env.state)
         print(f'observations: {observations}')
         assert env.observation_space.contains(observations)
+        rint(f'information: {information}')
+        assert env.information_space.contains(information)
 
         for t in itt.count():
             time.sleep(1)
@@ -287,11 +311,13 @@ def main():
             print(f'actions: {actions}')
             assert env.action_space.contains(actions)
 
-            observations, rewards, done = env.step(actions)
+            observations, rewards, done, information = env.step(actions)
             print(f'state: {env.state}')
             assert env.state_space.contains(env.state)
             print(f'observations: {observations}')
             assert env.observation_space.contains(observations)
+            print(f'information: {information}')
+            assert env.information_space.contains(information)
             print(f'rewards: {rewards}')
             print(f'done: {done}')
 

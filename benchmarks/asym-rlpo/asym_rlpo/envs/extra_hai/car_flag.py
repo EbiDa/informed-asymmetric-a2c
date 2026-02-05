@@ -116,6 +116,13 @@ class CarEnv(gym.Env):
             low=self.low_state, high=self.high_state, dtype=np.float32
         )
 
+        self.information_space = spaces.Box(
+            low= np.array(
+            [self.min_position, -self.max_speed, 0.0], dtype=np.float32), high= np.array(
+            [self.min_position, -self.max_speed, 2.0], dtype=np.float32), dtype=np.float32
+        )
+
+
         if args is not None:
             self.n_layers = args.n_layers
 
@@ -248,6 +255,9 @@ class CarEnv(gym.Env):
         )
 
         return self.viewer.render(return_rgb_array=mode == 'rgb_array')
+
+    def information(self):
+        return np.array([self._state[0], self._state[1], abs(self.heaven_position - self._state[0])])
 
     def reset(self):
 
@@ -468,6 +478,9 @@ class CarEnvWrapper(gym.ActionWrapper):
 
     def reverse_action(self, action):
         return next(i for i, a in enumerate(self.__actions) if a == action)
+
+    def information(self):
+        return self.env.information()
 
     @property
     def state(self):

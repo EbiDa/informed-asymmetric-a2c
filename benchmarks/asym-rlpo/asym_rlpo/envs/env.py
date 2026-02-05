@@ -8,6 +8,7 @@ State = Any
 Action = int
 Observation = Any
 Latent = Any
+Information = Any
 
 # TODO eventually add
 # * how to type spaces and their elements more specifically?

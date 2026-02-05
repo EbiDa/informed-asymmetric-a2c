@@ -25,6 +25,7 @@ from .env import (
     Latent,
     LatentType,
     Observation,
+    Information
 )
 
 
@@ -43,10 +44,17 @@ def make_gv_env(path: str, latent_type: LatentType) -> Environment:
         config.gv_observation_representation,
         inner_env.observation_space,
     )
+
+    information_representation = make_observation_representation(
+        config.gv_information_representation,
+        inner_env.information_space,
+    )
+
     outer_env = OuterEnv(
         inner_env,
         state_representation=state_representation,
         observation_representation=observation_representation,
+        information_representation=information_representation,
     )
 
     env = GVEnvironment(outer_env)
@@ -72,25 +80,31 @@ class GVEnvironment(Environment):
         self.observation_space = outer_space_to_gym_space(
             env.observation_representation.space
         )
+        self.information_space = outer_space_to_gym_space(
+            env.information_representation.space
+        )
 
     def seed(self, seed: Optional[int] = None) -> None:
         self._gv_outer_env.inner_env.set_seed(seed)
         self.action_space.seed(seed)
         self.observation_space.seed(seed)
+        self.information_space.seed(seed)
         self.latent_space.seed(seed)
 
-    def reset(self) -> Tuple[Observation, Latent]:
+    def reset(self) -> Tuple[Observation, Latent, Information]:
         self._gv_outer_env.reset()
         latent = self._gv_outer_env.state
         observation = self._gv_outer_env.observation
-        return observation, latent
+        information = self._gv_outer_env.information
+        return observation, latent, information
 
-    def step(self, action: Action) -> Tuple[Observation, Latent, float, bool]:
+    def step(self, action: Action) -> Tuple[Observation, Latent, float, bool, Information]:
         gv_action = self._gv_outer_env.action_space.int_to_action(action)
         reward, done = self._gv_outer_env.step(gv_action)
         latent = self._gv_outer_env.state
         observation = self._gv_outer_env.observation
-        return observation, latent, reward, done
+        information = self._gv_outer_env.information
+        return observation, latent, reward, done, information
 
     def render(self) -> None:
         # TODO implement, maybe?  maybe not
@@ -106,6 +120,7 @@ class GVEnvironment_MEMORY(Environment):
 
         self.action_space = env.action_space
         self.observation_space = env.observation_space
+        self.information_space = env.information_space
 
         assert isinstance(env.latent_space, gym.spaces.Dict)
         self.latent_space = gym.spaces.Box(
@@ -118,17 +133,17 @@ class GVEnvironment_MEMORY(Environment):
     def seed(self, seed: Optional[int] = None) -> None:
         self._env.seed(seed)
 
-    def reset(self) -> Tuple[Observation, Latent]:
-        observation, latent = self._env.reset()
+    def reset(self) -> Tuple[Observation, Latent, Information]:
+        observation, latent, information = self._env.reset()
         counts = Counter(latent['grid'].flatten())
         latent = next(k for k, v in counts.items() if v == 2)
-        return observation, latent
+        return observation, latent, information
 
-    def step(self, action: Action) -> Tuple[Observation, Latent, float, bool]:
-        observation, latent, reward, done = self._env.step(action)
+    def step(self, action: Action) -> Tuple[Observation, Latent, float, bool, Information]:
+        observation, latent, reward, done, information = self._env.step(action)
         counts = Counter(latent['grid'].flatten())
         latent = next(k for k, v in counts.items() if v == 2)
-        return observation, latent, reward, done
+        return observation, latent, reward, done, information
 
     def render(self) -> None:
         self._env.render()

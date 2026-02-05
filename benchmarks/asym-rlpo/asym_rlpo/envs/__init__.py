@@ -7,6 +7,7 @@ from .env import (
     Latent,
     LatentType,
     Observation,
+    Information
 )
 from .env_gv import make_gv_env
 from .env_gym import make_gym_env
@@ -30,7 +31,7 @@ def make_env(
         env = make_gv_env(id_or_path, latent_type=latent_type)
 
     if max_episode_timesteps is not None:
-        env = TimeLimitEnvironment(env, max_episode_timesteps)
+        env = InformedTimeLimitEnvironment(env, max_episode_timesteps)
 
     return env
 
@@ -64,3 +65,28 @@ class TimeLimitEnvironment:
 
     def render(self) -> None:
         self._env.render()
+
+
+class InformedTimeLimitEnvironment(TimeLimitEnvironment):
+    """terminates episodes after a given number of timesteps"""
+
+    def __init__(self, env: Environment, max_timestep: int):
+        super().__init__(env, max_timestep)
+        self.information_space = self._env.information_space
+
+    def seed(self, seed: Optional[int] = None) -> None:
+        self._env.seed(seed)
+
+    def reset(self) -> Tuple[Observation, Latent, Information]:
+        self._timestep = 0
+        return self._env.reset()
+
+    def step(self, action: Action) -> Tuple[Observation, Latent, float, bool, Information]:
+        self._timestep += 1
+        observation, latent, reward, done, information = self._env.step(action)
+        done = done or self._timestep >= self._max_timestep
+        return observation, latent, reward, done, information
+
+    def render(self) -> None:
+        self._env.render()
+

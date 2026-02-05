@@ -14,7 +14,7 @@ class IndexWrapper(gym.ObservationWrapper):
     only the dimensions indicated by `indices` are observable.
     """
 
-    def __init__(self, env: gym.Env, indices: List[int]):
+    def __init__(self, env: gym.Env, indices_obs: List[int], indices_info: List[int]):
         checkraise(
             isinstance(env.observation_space, gym.spaces.Box)
             and len(env.observation_space.shape) == 1,
@@ -23,41 +23,50 @@ class IndexWrapper(gym.ObservationWrapper):
         )
 
         checkraise(
-            len(set(indices)) == len(indices),
+            len(set(indices_obs)) == len(indices_obs),
             ValueError,
             'indices must be unique',
         )
 
         assert isinstance(env.observation_space, gym.spaces.Box)
         checkraise(
-            len(indices) <= env.observation_space.shape[0],
+            len(indices_obs) <= env.observation_space.shape[0],
             ValueError,
             'number of indices must not exceed state dimensions',
         )
 
         checkraise(
-            min(indices) >= 0,
+            min(indices_obs) >= 0,
             ValueError,
             'indices must be non-negative',
         )
 
         checkraise(
-            max(indices) < env.observation_space.shape[0],
+            max(indices_obs) < env.observation_space.shape[0],
             ValueError,
             'indices must be lower than state dimensions',
         )
 
         super().__init__(env)
 
-        self._indices = indices
+        self._indices_obs = indices_obs
+        self._indices_info = indices_info
         self.state_space = env.observation_space
         self.observation_space = gym.spaces.Box(
-            env.observation_space.low[indices],
-            env.observation_space.high[indices],
+            env.observation_space.low[self._indices_obs],
+            env.observation_space.high[self._indices_obs],
+        )
+        self.information_space =  gym.spaces.Box(
+            env.observation_space.low[self._indices_info],
+            env.observation_space.high[self._indices_info],
         )
 
         self.state: np.ndarray
 
     def observation(self, observation):
         self.state = observation
-        return observation[self._indices]
+        return observation[self._indices_obs]
+
+    def information(self):
+        return self.state[self._indices_info]
+
