@@ -5,23 +5,24 @@ export WANDB_CONSOLE=off
 export WANDB_SILENT=true
 
 envs=(
-  POMDP-heavenhell-episodic-v0
-  POMDP-shopping_5-episodic-v1
-  PO-pos-CartPole-v1
-  gv_yaml/gv_four_rooms.7x7.yaml
-  gv_yaml/gv_memory.5x5.yaml
-  gv_yaml/gv_memory_four_rooms.7x7.yaml
-  "gv_yaml/gv_memory.5x5.yaml --latent-type GV-MEMORY"
-  "gv_yaml/gv_memory_four_rooms.7x7.yaml --latent-type GV-MEMORY"
-  extra-dectiger-v0
-  extra-cleaner-v0
-  extra-car-flag-v0
+  # POMDP-heavenhell-episodic-v0
+  # POMDP-shopping_5-episodic-v1
+  # PO-pos-CartPole-v1
+  ../gym-gridverse/yaml/gv_four_rooms.7x7.yaml
+  ../gym-gridverse/yaml/gv_memory.5x5.yaml
+  ../gym-gridverse/yaml/gv_memory_four_rooms.7x7.yaml
+  "../gym-gridverse/yaml/gv_memory.5x5.yaml --latent-type GV-MEMORY"
+  "../gym-gridverse/yaml/gv_memory_four_rooms.7x7.yaml --latent-type GV-MEMORY"
+  # extra-dectiger-v0
+  # extra-cleaner-v0
+  # extra-car-flag-v0
 )
 
 algos=(
   a2c
   asym-a2c
   asym-a2c-state
+  informed-asym-a2c
 )
 
 args=(
@@ -37,6 +38,7 @@ args=(
   --gv-state-representation-layers 2
   --gv-observation-grid-model-type fc
   --gv-observation-representation-layers 2
+  --gv-information-representation-layers 2
 )
 
 warnings="-W ignore"
